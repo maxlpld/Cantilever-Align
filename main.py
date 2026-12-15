@@ -8,7 +8,8 @@ import yaml
 from vision import Drawing
 from process import Process
 from storage import save,atomic
-from camera import open_camera
+from camera import open_camera, orient_image
+from eo_camera import DRIVER_PAGE
 from demo import Demo
 from display import render
 
@@ -23,6 +24,9 @@ def tune(key,cfg):
         t['scale']=min(4,max(.2,t['scale']*(1.005 if key!='-' else 1/1.005)))
     elif key in ('j','l'):
         t['angle']+=.25 if key=='l' else -.25
+    elif key in ('u','i'):
+        t['carrier_body_y_scale'] = min(1.2, max(.8, t.get('carrier_body_y_scale', 1.0)
+                                               + (.002 if key == 'i' else -.002)))
     elif key in ('[',']'):
         v['canny']=max(5,min(240,v['canny']+(5 if key==']' else -5)))
     elif key in (',','.'):
@@ -72,6 +76,22 @@ class Job(QThread):
         except Exception as e:
             self.failed.emit(str(e))
 
+def read_configuration(path, mode, ignore_tuning=False):
+    config = yaml.safe_load((HERE / 'config.yaml').read_text())
+    def merge(destination, additions):
+        for key, value in additions.items():
+            if isinstance(value, dict) and isinstance(destination.get(key), dict):
+                merge(destination[key], value)
+            else:
+                destination[key] = value
+
+    if path.resolve() != (HERE / 'config.yaml').resolve():
+        merge(config, yaml.safe_load(path.read_text()))
+    tuning = path.with_suffix('.' + mode.lower() + '.yaml')
+    if tuning.exists() and not ignore_tuning:
+        merge(config, yaml.safe_load(tuning.read_text()))
+    return config
+
 class Window(QWidget):
     def __init__(self,opt):
         super().__init__()
@@ -79,10 +99,7 @@ class Window(QWidget):
         self.mode='DEMO' if opt.demo else 'VIDEO' if opt.video else 'LIVE'
         self.config=opt.config.resolve()
         self.tuning=self.config.with_suffix('.'+self.mode.lower()+'.yaml')
-        self.cfg=yaml.safe_load(self.config.read_text())
-        if self.tuning.exists() and not opt.defaults:
-            for k,val in yaml.safe_load(self.tuning.read_text()).items():
-                self.cfg[k].update(val)
+        self.cfg=read_configuration(self.config, self.mode, opt.defaults)
         asset=Path(self.cfg['assets']).expanduser()
         self.assets=self.config.parent/asset if (self.config.parent/asset).is_dir() else HERE/asset
         self.root=self.config.parent/Path(self.cfg['inventory']).expanduser()
@@ -127,6 +144,10 @@ class Window(QWidget):
         self.menu.addAction('Open configuration',lambda:self.open_path(self.config))
         self.menu.addAction('Open inventory',lambda:self.open_path(self.root))
         self.menu.addSeparator()
+        self.menu.addAction('Use EO camera', lambda: self.select_backend('ueye'))
+        self.menu.addAction('Use standard USB camera', lambda: self.select_backend('v4l2'))
+        self.menu.addAction('Rotate camera 90°', lambda: self.action('o'))
+        self.menu.addAction('EO driver and setup', lambda: QDesktopServices.openUrl(QUrl(DRIVER_PAGE)))
         self.menu.addAction('Reconnect camera',lambda:self.restart([]))
         self.menu.addAction('Open demonstration',lambda:self.restart(['--demo']))
         self.menu.addSeparator()
@@ -146,6 +167,16 @@ class Window(QWidget):
         self.timer.timeout.connect(self.tick)
         self.setFocusPolicy(Qt.StrongFocus)
         self.connect_source()
+
+    def select_backend(self, backend):
+        path = self.config.with_suffix('.live.yaml')
+        try:
+            values = yaml.safe_load(path.read_text()) if path.exists() else {}
+            values.setdefault('camera', {})['backend'] = backend
+            atomic(path, yaml.safe_dump(values).encode())
+            self.restart([])
+        except OSError as error:
+            QMessageBox.warning(self, 'Camera settings', str(error))
 
     def open_path(self,path):
         if path==self.root:
@@ -180,6 +211,11 @@ class Window(QWidget):
                 if not ok:
                     self.problem('End of video' if self.opt.video else 'Camera disconnected')
                     return
+                if frame is None:
+                    return
+                if not self.opt.video:
+                    cam = self.cfg['camera']
+                    frame = orient_image(frame, cam.get('rotation', 0), cam.get('mirror', False))
             self.frame=frame
             self.stamp=datetime.now(timezone.utc).isoformat()
             if self.proc is None or self.proc.art.size!=frame.shape[1::-1]:
@@ -223,7 +259,9 @@ class Window(QWidget):
                 self.tell('Cancelled. C retry / R new')
                 return
             meta=dict(self.proc.metadata(),timestamp=self.stamp,source=self.mode,trigger=trigger,
-                      target=self.cfg['target'],vision=self.cfg['vision'],glue=self.cfg['glue'])
+                      target=self.cfg['target'],vision=self.cfg['vision'],glue=self.cfg['glue'],
+                      camera=getattr(self.cam, 'description', None),
+                      camera_rotation=self.cfg['camera'].get('rotation', 0) if self.mode == 'LIVE' else 0)
             try:
                 save(self.root,self.frame,meta,name.text(),operator.text())
                 self.tell('Saved. R for next chip')
@@ -246,9 +284,14 @@ class Window(QWidget):
             self.close()
         elif key=='z':
             self.zoom=not self.zoom
+        elif key=='o' and self.mode == 'LIVE':
+            cam = self.cfg['camera']
+            cam['rotation'] = (cam.get('rotation', 0) + 90) % 360
+            self.frame = self.proc = None
+            self.tell('Camera rotated. Recheck alignment.')
         elif key=='p':
             cfg=self.cfg
-            changes={'target':cfg['target'],'vision':{'canny':cfg['vision']['canny']},
+            changes={'camera': {key: cfg['camera'][key] for key in ('backend','rotation','mirror') if key in cfg['camera']}, 'target':cfg['target'],'vision':{'canny':cfg['vision']['canny']},
                      'glue':{k:cfg['glue'][k] for k in ('fraction','change')}}
             try:
                 atomic(self.tuning,yaml.safe_dump(changes).encode())
@@ -334,14 +377,44 @@ def main():
     source.add_argument('--video')
     parser.add_argument('--config',type=Path,default=HERE/'config.yaml')
     parser.add_argument('--defaults',action='store_true')
+    parser.add_argument('--camera-check', action='store_true', help='check live camera from the terminal')
+    opt = parser.parse_args()
+    if opt.camera_check:
+        return camera_check(opt.config)
     cv.setNumThreads(4)
     app=QApplication(['cantilever-align'])
     app.setDesktopFileName('cantilever-align')
     app.setStyle('Fusion')
     app.setStyleSheet(STYLE)
-    window=Window(parser.parse_args())
+    window=Window(opt)
     window.show()
     sys.exit(app.exec())
 
+def camera_check(config_file):
+    from eo_camera import load_api, cameras
+    cfg = read_configuration(config_file, 'LIVE')['camera']
+    try:
+        print('Detected EO cameras:', cameras(load_api()))
+    except RuntimeError as err:
+        print(err)
+    try:
+        camera = open_camera(cfg)
+        try:
+            deadline = time.monotonic() + 6
+            while time.monotonic() < deadline:
+                ok, frame = camera.read()
+                if not ok:
+                    break
+                if frame is not None:
+                    print(getattr(camera, 'description', {'backend': 'V4L2'}))
+                    print('Received frame', frame.shape, frame.dtype)
+                    return 0
+            raise RuntimeError('No image received')
+        finally:
+            camera.release()
+    except (RuntimeError, OSError, ValueError, cv.error) as err:
+        print(err, file=sys.stderr)
+        return 1
+
 if __name__=='__main__':
-    main()
+    sys.exit(main())

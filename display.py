@@ -55,6 +55,8 @@ def render(frame,p,source,msg='',zoom=True):
     text(896,468,'Edges %d    Glue %d    Area %.0f%%'%(cfg['vision']['canny'],cfg['glue']['change'],100*cfg['glue']['fraction']),CYAN)
     lines=['B   Dry reference   C   Capture','R   New chip      Q   Quit','Z   View            P   Save tuning',
            'WASD   Move     +/-   Size','J / L   Rotate      [ ]   Edges',', / .   Glue        7 / 8   Area']
+    if source=='LIVE':
+        lines+=['U / I   Holder length']
     if source=='DEMO':
         lines+=['0 bare   1 dry   2-5 add glue']
     for i,line in enumerate(lines):

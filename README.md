@@ -34,7 +34,20 @@ Choose **Options → Check for updates**. The app checks the public GitHub relea
 4. Press **2**, **3**, **4**, **5** in turn, pausing between keys. Each adds a simulated glue spot. The fourth confirmed spot freezes the raw frame. Enter the cantilever name and operator, then select Save. The Qt dialog supports Unicode. Escape cancels. Press **C** to retry or **R** to start a new assembly. Auto capture is one-shot until R.
 5. Inspect inventory-demo/records and inventory-demo/images. Demo and replay captures are kept out of live inventory. Tests write only to temporary directories.
 
-## Live setup
+
+## Edmund Optics EO camera on Linux
+
+The EO-labelled industrial body uses the IDS uEye path when the vendor driver detects it. The lens is manual and its focus, zoom and aperture rings stay on the camera. uEye delivers its active image size, without requesting the webcam MJPG mode. Most users can leave camera.backend on auto. Choose **Options → Use EO camera** to require that backend and expose its diagnostic if detection fails.
+
+1. Install or update Cantilever Align normally. The Python uEye bindings and USB diagnostic utilities are installed with the app.
+2. Install the **EO USB and GigE Linux V4.96.1 native driver** from [IDS’s Edmund Optics download page](https://www.ids-imaging.com/go/edmund/). The vendor archive is a separate download. From the extracted app folder, `bash eo-setup.sh --download` fetches the official archive to the current directory. Select your CPU/OS package and follow the vendor README, including its USB permission setup. Use the vendor's uEye Cockpit to confirm discovery and a live image, then close it before opening Cantilever Align.
+3. Plug the camera directly into a USB data port and run `~/.local/bin/cantilever-align --camera-check`. It prints the detected camera IDs, models and serials and grabs one frame with the active backend. For USB enumeration and library checks use `bash eo-setup.sh`. If the EO camera appears in `lsusb` and fails to show in Cockpit, check the installed native runtime, camera permissions and vendor compatibility for that Ubuntu version. An EO device can be absent from `/dev/video*`.
+4. In the app, choose **Options → Rotate camera 90°** until the fork is at the top. Save calibration to retain the orientation. Use camera.eo.serial if more than one uEye camera is connected. A uEye Cockpit parameter file can be supplied under camera.eo.parameters. Set camera.eo.exposure_ms only when you want an explicit exposure override. The V4L2 exposure field is separate.
+
+The fixture is in **fixture/** with the editable SCAD, STLs, assembly guide and hardware list. Start with the fit gauge. Test the bare holder, then a dry dummy chip and finally real glue under your lab lighting. The EO camera SKU and driver compatibility on the target PC require an actual connection. The test suite covers acquisition data layout, camera-independent processing and GUI workflow.
+
+
+## Standard USB camera setup
 
 ```bash
 v4l2-ctl --list-devices

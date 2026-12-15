@@ -1,4 +1,14 @@
 camera:
+  backend: auto  # auto prefers IDS uEye when detected; use ueye to require EO
+  rotation: 0
+  mirror: false
+  eo:
+    serial: null  # required when multiple EO cameras are connected
+    color: auto   # auto, bgr or mono
+    fps: null
+    exposure_ms: null
+    parameters: null  # optional absolute uEye Cockpit parameter file
+    timeout_s: 4
   device: 0  # or /dev/v4l/by-id/...-video-index0
   width: 1920
   height: 1080
@@ -12,7 +22,7 @@ camera:
   wb_temperature: null
 assets: Assembly
 inventory: inventory  # contains images/ and one JSON per record in records/
-target: {scale: 1.0, angle: 0.0, x: 0, y: 0}  # clockwise degrees, offsets in camera pixels
+target: {scale: 1.0, angle: 0.0, x: 0, y: 0, carrier_body_y_scale: 1.0}  # clockwise degrees, offsets in camera pixels
 vision:
   canny: 45
   edge_radius_px: 2.2

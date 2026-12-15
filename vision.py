@@ -28,13 +28,24 @@ class Drawing:
         self.corners = self.points(g['chip_corners_px'])
         self.chip_center = self.corners.mean(0)
         self.masks,self.samples = {},{}
+        body_scale = target.get('carrier_body_y_scale', 1.0)
+        bend_y = float(g['holder_tip_inner_edges_px'][0][1])
+        if not .8 <= body_scale <= 1.2:
+            raise ValueError('target.carrier_body_y_scale must be between 0.8 and 1.2')
+        if body_scale != 1.0:
+            x_map, y_map = np.meshgrid(np.arange(w, dtype='f'), np.arange(h, dtype='f'))
+            y_map = y_map + np.maximum(0, y_map-bend_y)*(1/body_scale-1)
         for key in ['carrier','carrier_visible','chip','beam',*self.glue]:
             img = cv.imread(str(folder/(key+'.png')),cv.IMREAD_UNCHANGED)
             if img is None or img.shape != (h,w,4):
                 raise ValueError(f'Expected {w} x {h} RGBA asset: {key}.png')
             alpha = img[:,:,3]
             yy,xx = np.nonzero(alpha>145)
-            pts = self.points(np.column_stack((xx,yy)))
+            sample_y = yy
+            if key in ('carrier', 'carrier_visible') and body_scale != 1.0:
+                sample_y = yy + np.maximum(0, yy-bend_y)*(body_scale-1)
+                alpha = cv.remap(alpha, x_map, y_map, cv.INTER_LINEAR)
+            pts = self.points(np.column_stack((xx,sample_y)))
             if key=='carrier_visible':
                 # Exclude the support which is covered or disturbed during gluing.
                 pts = pts[(abs(xx-w/2)>144)|(yy>740)]

@@ -139,6 +139,15 @@ class Tests(unittest.TestCase):
             self.assertTrue(win.armed)
             win.close()
 
+    def test_eo_image_layout(self):
+        from eo_camera import decode_frame
+        from camera import orient_image
+        rows = np.array([[0,1,2,3,4,5,99,99],[6,7,8,9,10,11,99,99]], dtype=np.uint8)
+        color = decode_frame(rows.ravel(), 2, 2, 24, 8)
+        self.assertEqual(color.tolist(), [[[0,1,2],[3,4,5]],[[6,7,8],[9,10,11]]])
+        self.assertTrue(np.array_equal(orient_image(color, 90), np.rot90(color, 3)))
+        self.assertEqual(decode_frame(rows.ravel(), 2, 2, 8, 8)[1,0].tolist(), [6,6,6])
+
     def test_updates(self):
         import io,updater
         releases=[dict(tag_name='v1.10.0',draft=False,prerelease=False),

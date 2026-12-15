@@ -11,7 +11,7 @@ mkdir -p "$root/versions" "$apps" "$bin" "$conf"
 dest=$(mktemp -d "$root/versions/$version.XXXXXXXX")
 trap 'rm -rf -- "$dest"' ERR
 echo "Preparing Cantilever Align $version"
-cp -r Assembly *.py VERSION icon.svg requirements.txt config.yaml README.md "$dest/"
+cp -r Assembly *.py VERSION icon.svg eo-setup.sh requirements.txt config.yaml README.md "$dest/"
 python3 -m venv "$dest/.venv"
 "$dest/.venv/bin/python" -m pip install --disable-pip-version-check -q -r "$dest/requirements.txt"
 echo 'Testing new version'
