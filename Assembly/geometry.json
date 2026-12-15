@@ -1,0 +1,125 @@
+{
+  "projection": "orthographic",
+  "symmetry_x_px": 576,
+  "collar_center_px": [
+    576,
+    1500
+  ],
+  "collar_radius_px": 120,
+  "frame_wh": [
+    1152,
+    2048
+  ],
+  "estimated_chamfers_mm": {
+    "front": 0.4,
+    "rear": 0.2
+  },
+  "front_chamfer_starts_px": [
+    [
+      480.0,
+      640.0
+    ],
+    [
+      672.0,
+      640.0
+    ]
+  ],
+  "support_front_edge_px": [
+    [
+      464,
+      640
+    ],
+    [
+      688,
+      640
+    ]
+  ],
+  "support_rear_curve_px": [
+    [
+      480,
+      280
+    ],
+    [
+      528,
+      360
+    ],
+    [
+      624,
+      360
+    ],
+    [
+      672,
+      280
+    ]
+  ],
+  "holder_tip_inner_edges_px": [
+    [
+      480,
+      640
+    ],
+    [
+      672,
+      640
+    ]
+  ],
+  "chip_corners_px": [
+    [
+      504.0,
+      280.0
+    ],
+    [
+      648.0,
+      280.0
+    ],
+    [
+      672.0,
+      304.0
+    ],
+    [
+      672.0,
+      640.0
+    ],
+    [
+      624.0,
+      688
+    ],
+    [
+      528.0,
+      688
+    ],
+    [
+      480.0,
+      640.0
+    ],
+    [
+      480.0,
+      304.0
+    ]
+  ],
+  "beam_end_px": [
+    576,
+    715.0
+  ],
+  "glue_centres_px": {
+    "glue_rear_left": [
+      480.0,
+      316.0
+    ],
+    "glue_front_left": [
+      480.0,
+      623.2
+    ],
+    "glue_rear_right": [
+      672.0,
+      316.0
+    ],
+    "glue_front_right": [
+      672.0,
+      623.2
+    ]
+  },
+  "design_px_per_mm": 120,
+  "assumed_beam_width_um": 40,
+  "nominal_beam_length_um": 225,
+  "calibrated": false
+}

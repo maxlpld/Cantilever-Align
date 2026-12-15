@@ -1,0 +1,33 @@
+camera:
+  device: 0  # or /dev/v4l/by-id/...-video-index0
+  width: 1920
+  height: 1080
+  fps: 30
+  fourcc: MJPG
+  auto_exposure: null  # driver-specific numeric value, null leaves unchanged
+  exposure: null
+  autofocus: null
+  focus: null
+  auto_wb: null
+  wb_temperature: null
+assets: Assembly
+inventory: inventory  # contains images/ and one JSON per record in records/
+target: {scale: 1.0, angle: 0.0, x: 0, y: 0}  # clockwise degrees, offsets in camera pixels
+vision:
+  canny: 45
+  edge_radius_px: 2.2
+  holder: {coverage: 0.70, position_px: 5, angle_deg: 1.0, scale_pct: 1.5}
+  chip: {coverage: 0.70, position_px: 3, angle_deg: 1.5, scale_pct: 3.0}
+  chamfer_coverage: 0.55
+  stable_frames: 6
+  max_edge_fraction: 0.16
+glue:
+  radius_design_px: 16
+  change: 32
+  fraction: 0.22
+  guard_fraction: 0.22
+  baseline_frames: 10
+  stable_frames: 8
+  max_drift_px: 2.5
+auto_capture: true
+display: {width: 1280, height: 800, opacity: 0.88}
